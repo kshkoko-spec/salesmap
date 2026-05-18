@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>세일즈맵 CRM 대시보드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+
+<style>
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   🔧 여기만 수정하세요
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+:root {
+  /* 1) 구글 시트 ID (URL에서 복사) */
+  --SHEET_ID: 'YOUR_GOOGLE_SHEET_ID_HERE';
+
+  /* 2) 구글 시트 탭 이름 */
+  --SHEET_NAME: 'deals';
+
+  /* 3) 목표치 */
+  --TARGET_CONTRACT: 90;
+  --TARGET_STORES: 2000;
+}
+/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Noto Sans KR',sans-serif;background:#F1F5F9;font-size:13px;color:#1E293B}
+
+/* LAYOUT */
+.app{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:52px;background:#fff;border-right:0.5px solid #E2E8F0;display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:6px;flex-shrink:0;z-index:10}
+.s-logo{width:28px;height:28px;background:#534AB7;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;margin-bottom:14px;flex-shrink:0}
+.nav{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;color:#64748B;transition:background .15s}
+.nav:hover{background:#F8FAFC}
+.nav.on{background:#EEEDFE;color:#534AB7}
+.nav i{font-size:17px}
+.sp{flex:1}
+.av{width:28px;height:28px;border-radius:50%;background:#C0DD97;color:#3B6D11;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;margin-top:8px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+
+/* TOPBAR */
+.topbar{height:48px;background:#fff;border-bottom:0.5px solid #E2E8F0;display:flex;align-items:center;justify-content:space-between;padding:0 20px;flex-shrink:0}
+.tb-l{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.tb-r{display:flex;align-items:center;gap:10px}
+.srch{display:flex;align-items:center;gap:6px;background:#F8FAFC;border:0.5px solid #E2E8F0;border-radius:6px;padding:0 10px;height:28px;width:200px}
+.srch input{background:transparent;border:none;outline:none;font-size:12px;color:#1E293B;width:100%;font-family:'Noto Sans KR',sans-serif}
+.ib{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px;cursor:pointer;color:#64748B;position:relative}
+.ib:hover{background:#F8FAFC}
+.ib i{font-size:16px}
+.ndot{position:absolute;top:2px;right:2px;width:7px;height:7px;background:#E24B4A;border-radius:50%;border:1.5px solid #fff}
+
+/* CONTENT */
+.content{flex:1;overflow-y:auto;padding:16px 20px}
+.content::-webkit-scrollbar{width:4px}
+.content::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:2px}
+
+/* PAGE HEADER */
+.ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.ptitle{font-size:15px;font-weight:700;display:flex;align-items:center;gap:6px}
+.star{color:#EF9F27}
+.btn-p{display:flex;align-items:center;gap:5px;background:#534AB7;color:#fff;padding:0 12px;height:30px;border-radius:7px;border:none;cursor:pointer;font-size:12px;font-weight:600;font-family:'Noto Sans KR',sans-serif;transition:background .15s}
+.btn-p:hover{background:#3C3489}
+.btn-p i{font-size:14px}
+.btn-outline{display:flex;align-items:center;gap:5px;background:#fff;color:#534AB7;padding:0 12px;height:30px;border-radius:7px;border:0.5px solid #7F77DD;cursor:pointer;font-size:12px;font-weight:600;font-family:'Noto Sans KR',sans-serif;transition:all .15s}
+.btn-outline:hover{background:#EEEDFE}
+.btn-outline i{font-size:14px}
+
+/* TABS */
+.tabs{display:flex;border-bottom:0.5px solid #E2E8F0;margin-bottom:16px}
+.tab{padding:8px 16px;font-size:12.5px;font-weight:600;cursor:pointer;color:#64748B;border-bottom:2px solid transparent;margin-bottom:-0.5px;transition:color .15s}
+.tab:hover{color:#1E293B}
+.tab.on{color:#534AB7;border-bottom-color:#534AB7}
+.page{display:none}
+.page.on{display:block}
+
+/* SETUP BANNER */
+.setup-banner{background:#FAEEDA;border:0.5px solid #FAC775;border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;align-items:flex-start;gap:12px}
+.setup-banner.done{background:#EAF3DE;border-color:#C0DD97}
+.setup-banner i{font-size:18px;color:#854F0B;flex-shrink:0;margin-top:1px}
+.setup-banner.done i{color:#3B6D11}
+.setup-title{font-size:13px;font-weight:700;margin-bottom:4px}
+.setup-desc{font-size:12px;color:#64748B;line-height:1.6}
+.setup-steps{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.step{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#475569}
+.step-num{width:18px;height:18px;border-radius:50%;background:#EF9F27;color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;margin-top:1px}
+.step code{background:#fff;border:0.5px solid #E2E8F0;border-radius:4px;padding:1px 6px;font-family:'DM Mono',monospace;font-size:11px;color:#534AB7}
+
+/* SHEET CONFIG */
+.config-card{background:#fff;border:0.5px solid #E2E8F0;border-radius:10px;padding:16px;margin-bottom:12px}
+.config-title{font-size:13px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.config-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.config-row.full{grid-template-columns:1fr}
+.cfg-label{font-size:11px;font-weight:600;color:#64748B;margin-bottom:5px}
+.cfg-input{width:100%;height:32px;border:0.5px solid #CBD5E1;border-radius:6px;padding:0 10px;font-size:12px;font-family:'DM Mono',monospace;background:#fff;color:#1E293B;outline:none}
+.cfg-input:focus{border-color:#534AB7;box-shadow:0 0 0 2px #EEEDFE}
+.cfg-input.ok{border-color:#1D9E75;background:#F0FDF4}
+.cfg-input.err{border-color:#E24B4A;background:#FEF2F2}
+.status-row{display:flex;align-items:center;gap:8px;font-size:12px;padding:8px 12px;border-radius:6px;background:#F8FAFC;border:0.5px solid #E2E8F0}
+.status-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.dot-ok{background:#1D9E75}
+.dot-err{background:#E24B4A}
+.dot-idle{background:#94A3B8}
+.dot-loading{background:#EF9F27;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* KPI */
+.kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+.kpi-card{background:#fff;border:0.5px solid #E2E8F0;border-radius:12px;padding:16px 18px;transition:border-color .2s}
+.kpi-card:hover{border-color:#7F77DD}
+.kpi-label{font-size:11px;font-weight:600;color:#64748B;margin-bottom:10px;display:flex;align-items:center;gap:5px}
+.kpi-label i{font-size:13px}
+.kpi-main{display:flex;align-items:baseline;gap:6px;margin-bottom:8px}
+.kpi-cur{font-size:28px;font-weight:700;letter-spacing:-1px;font-family:'DM Mono',monospace}
+.kpi-sep{font-size:18px;color:#94A3B8;font-weight:400}
+.kpi-tot{font-size:16px;color:#94A3B8;font-family:'DM Mono',monospace;font-weight:500}
+.kpi-bar-bg{height:5px;background:#F1F5F9;border-radius:3px;overflow:hidden;margin-bottom:8px}
+.kpi-bar-fill{height:100%;border-radius:3px;transition:width .8s ease}
+.kpi-meta{font-size:11px;color:#64748B;display:flex;justify-content:space-between;align-items:center}
+.kpi-pct{font-weight:700;font-size:12px}
+
+/* WIDGET */
+.w{background:#fff;border:0.5px solid #E2E8F0;border-radius:10px;overflow:hidden;margin-bottom:12px}
+.wh{padding:12px 14px 10px;border-bottom:0.5px solid #E2E8F0;display:flex;align-items:center;justify-content:space-between}
+.wt{font-size:13px;font-weight:700}
+.ws{font-size:11px;color:#64748B}
+
+/* GRID */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+
+/* REP GRID */
+.rep-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.rep-card{background:#fff;border:0.5px solid #E2E8F0;border-radius:10px;padding:14px;cursor:pointer;transition:all .18s;position:relative}
+.rep-card:hover{border-color:#7F77DD;transform:translateY(-1px)}
+.rep-card.sel{border-color:#534AB7;box-shadow:0 0 0 3px #EEEDFE}
+.rep-top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.rep-av{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.rep-name{font-size:13px;font-weight:700}
+.rep-role{font-size:11px;color:#64748B}
+.rank-badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;margin-left:auto;flex-shrink:0}
+.rep-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.rs{background:#F8FAFC;border-radius:6px;padding:7px 8px;text-align:center}
+.rs-v{font-size:15px;font-weight:700;font-family:'DM Mono',monospace}
+.rs-l{font-size:10px;color:#64748B;margin-top:2px}
+.rs-sub{font-size:10px;color:#94A3B8;margin-top:1px;font-family:'DM Mono',monospace}
+.prog-row{margin-top:8px}
+.prog-label{display:flex;justify-content:space-between;font-size:10px;color:#64748B;margin-bottom:3px}
+.prog-bg{height:5px;background:#F1F5F9;border-radius:3px;overflow:hidden}
+.prog-fill{height:100%;border-radius:3px;transition:width .6s ease}
+
+/* DETAIL PANEL */
+.detail-panel{background:#fff;border:0.5px solid #E2E8F0;border-radius:10px;overflow:hidden;margin-bottom:12px;display:none}
+.detail-panel.open{display:block}
+.dp-header{padding:14px 16px;border-bottom:0.5px solid #E2E8F0;display:flex;align-items:center;gap:12px}
+.dp-av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0}
+.dp-name{font-size:14px;font-weight:700}
+.dp-summary{font-size:11px;color:#64748B;margin-top:2px}
+.dp-kpis{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:0.5px solid #E2E8F0}
+.dp-kpi{padding:12px 16px;border-right:0.5px solid #E2E8F0;text-align:center}
+.dp-kpi:last-child{border-right:none}
+.dp-kv{font-size:18px;font-weight:700;font-family:'DM Mono',monospace}
+.dp-kl{font-size:10px;color:#64748B;margin-top:3px}
+
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{padding:7px 14px;font-size:11px;font-weight:600;color:#64748B;background:#F8FAFC;text-align:left;border-bottom:0.5px solid #E2E8F0}
+.tbl td{padding:8px 14px;border-bottom:0.5px solid #F1F5F9;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:#FAFAFA}
+.sortable{cursor:pointer;user-select:none}
+.sortable:hover{color:#1E293B}
+.fbadge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600}
+.bwon{background:#EAF3DE;color:#3B6D11}.blead{background:#E6F1FB;color:#185FA5}
+.bmeet{background:#FAEEDA;color:#854F0B}.bint{background:#EEEDFE;color:#534AB7}.blost{background:#FCEBEB;color:#A32D2D}
+.fsel{height:26px;border:0.5px solid #E2E8F0;border-radius:5px;font-size:11px;padding:0 6px;background:#F8FAFC;color:#1E293B;font-family:'Noto Sans KR',sans-serif;outline:none}
+.add-btn{display:flex;align-items:center;gap:5px;background:#F8FAFC;border:0.5px dashed #CBD5E1;border-radius:6px;padding:8px 12px;font-size:12px;color:#64748B;cursor:pointer;font-family:'Noto Sans KR',sans-serif;width:100%;justify-content:center;margin-top:4px;transition:all .15s}
+.add-btn:hover{background:#fff;color:#534AB7;border-color:#534AB7}
+
+/* LIVE */
+.live-badge{font-size:11px;background:#EAF3DE;color:#3B6D11;padding:2px 8px;border-radius:4px;font-weight:600;display:flex;align-items:center;gap:4px}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#1D9E75;animation:pulse 1.5s infinite}
+
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.35);z-index:200;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:12px;border:0.5px solid #E2E8F0;padding:20px;width:380px;max-height:90vh;overflow-y:auto}
+.modal h3{font-size:14px;font-weight:700;margin-bottom:16px}
+.mrow{margin-bottom:12px}
+.mrow label{display:block;font-size:11px;font-weight:600;color:#64748B;margin-bottom:5px}
+.mrow input,.mrow select{width:100%;height:32px;border:0.5px solid #CBD5E1;border-radius:6px;padding:0 10px;font-size:12px;font-family:'Noto Sans KR',sans-serif;background:#fff;color:#1E293B;outline:none}
+.mrow input:focus,.mrow select:focus{border-color:#534AB7;box-shadow:0 0 0 2px #EEEDFE}
+.mbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.mbtn{padding:0 14px;height:30px;border-radius:6px;border:0.5px solid #CBD5E1;cursor:pointer;font-size:12px;font-weight:600;font-family:'Noto Sans KR',sans-serif}
+.mbtn.save{background:#534AB7;color:#fff;border-color:#534AB7}
+.mbtn.save:hover{background:#3C3489}
+.mbtn.cancel{background:#fff;color:#1E293B}
+.mbtn.del{background:#FCEBEB;color:#A32D2D;border-color:#F7C1C1}
+
+/* EMPTY STATE */
+.empty{text-align:center;padding:40px 20px;color:#94A3B8}
+.empty i{font-size:32px;display:block;margin-bottom:8px}
+.empty p{font-size:13px}
+
+/* LOADING OVERLAY */
+.loading-overlay{position:fixed;inset:0;background:rgba(255,255,255,0.85);z-index:300;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.loading-overlay.show{display:flex}
+.spinner{width:28px;height:28px;border:2px solid #E2E8F0;border-top-color:#534AB7;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.mono{font-family:'DM Mono',monospace}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <span style="font-size:13px;color:#64748B">데이터 불러오는 중...</span>
+</div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="s-logo">S</div>
+    <div class="nav on" title="대시보드" onclick="switchTab('overview');setNav(this)"><i class="ti ti-layout-dashboard"></i></div>
+    <div class="nav" title="영업자별 실적" onclick="switchTab('reps');setNav(this)"><i class="ti ti-users"></i></div>
+    <div class="nav" title="리드 관리" onclick="switchTab('deals');setNav(this)"><i class="ti ti-checkbox"></i></div>
+    <div class="nav" title="파이프라인" onclick="switchTab('overview');setNav(this)"><i class="ti ti-target"></i></div>
+    <div class="nav" title="연동 설정" onclick="switchTab('setup');setNav(this)"><i class="ti ti-chart-pie"></i></div>
+    <div class="sp"></div>
+    <div class="nav" title="설정" onclick="switchTab('setup');setNav(this)"><i class="ti ti-settings"></i></div>
+    <div class="av">나</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="tb-l">
+        <i class="ti ti-layout-dashboard" style="font-size:14px;color:#94A3B8"></i>
+        세일즈맵 CRM
+      </div>
+      <div class="tb-r">
+        <div class="srch">
+          <i class="ti ti-search" style="font-size:13px;color:#94A3B8"></i>
+          <input type="text" id="searchInput" placeholder="브랜드·담당자 검색...">
+        </div>
+        <div class="ib" title="새로고침" onclick="loadFromSheet()"><i class="ti ti-refresh"></i></div>
+        <div class="ib"><i class="ti ti-bell"></i><span class="ndot"></span></div>
+      </div>
+    </header>
+
+    <div class="content">
+      <div class="ph">
+        <div class="ptitle">
+          <span class="star">☆</span> 세일즈맵 대시보드
+          <span class="live-badge" id="liveBadge">
+            <span class="live-dot"></span> 연결 대기중
+          </span>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn-outline" onclick="loadFromSheet()">
+            <i class="ti ti-refresh"></i> 새로고침
+          </button>
+          <button class="btn-p" onclick="openModal('new')">
+            <i class="ti ti-plus"></i> 리드 추가
+          </button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <div class="tab on" onclick="switchTab('overview')">전체 현황</div>
+        <div class="tab" onclick="switchTab('reps')">영업자별 실적</div>
+        <div class="tab" onclick="switchTab('deals')">리드 관리</div>
+        <div class="tab" onclick="switchTab('setup')">⚙ 연동 설정</div>
+      </div>
+
+      <!-- ══ SETUP TAB ══ -->
+      <div class="page" id="tab-setup">
+        <div class="setup-banner" id="setupBanner">
+          <i class="ti ti-info-circle"></i>
+          <div>
+            <div class="setup-title">Google Sheets 연동 방법 (5분이면 끝!)</div>
+            <div class="setup-desc">아래 순서대로 따라하시면 팀 전체가 같은 데이터를 실시간으로 볼 수 있어요.</div>
+            <div class="setup-steps">
+              <div class="step"><span class="step-num">1</span><span>구글 드라이브에서 <strong>새 스프레드시트</strong> 생성 → 첫 번째 탭 이름을 <code>deals</code>로 변경</span></div>
+              <div class="step"><span class="step-num">2</span><span>1행에 헤더 입력: <code>id</code> <code>brand</code> <code>category</code> <code>stores</code> <code>amount</code> <code>funnel</code> <code>rep</code> <code>manager</code> <code>source</code> <code>date</code></span></div>
+              <div class="step"><span class="step-num">3</span><span>상단 메뉴 <strong>확장 프로그램 → Apps Script</strong> 클릭</span></div>
+              <div class="step"><span class="step-num">4</span><span>아래 "Apps Script 코드 복사" 버튼 → Apps Script에 붙여넣기 → <strong>저장 후 배포</strong> (웹 앱으로 배포, 액세스: 모든 사용자)</span></div>
+              <div class="step"><span class="step-num">5</span><span>배포 URL을 아래 입력창에 붙여넣기 → <strong>연결 테스트</strong> 클릭</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="config-card">
+          <div class="config-title"><i class="ti ti-api" style="color:#534AB7"></i> 연동 설정</div>
+          <div class="config-row full">
+            <div>
+              <div class="cfg-label">Apps Script 웹앱 URL</div>
+              <input class="cfg-input" id="cfgUrl" type="text" placeholder="https://script.google.com/macros/s/YOUR_ID/exec">
+            </div>
+          </div>
+          <div class="config-row">
+            <div>
+              <div class="cfg-label">목표 계약수</div>
+              <input class="cfg-input mono" id="cfgTargetContract" type="number" value="90">
+            </div>
+            <div>
+              <div class="cfg-label">목표 가맹점수</div>
+              <input class="cfg-input mono" id="cfgTargetStores" type="number" value="2000">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:4px">
+            <button class="btn-p" onclick="saveConfig()"><i class="ti ti-check"></i> 저장 및 연결</button>
+            <button class="btn-outline" onclick="testConnection()"><i class="ti ti-plug"></i> 연결 테스트</button>
+          </div>
+          <div class="status-row" style="margin-top:12px" id="connStatus">
+            <span class="status-dot dot-idle"></span>
+            <span id="connMsg">설정 후 연결 테스트를 해주세요</span>
+          </div>
+        </div>
+
+        <div class="config-card">
+          <div class="config-title"><i class="ti ti-code" style="color:#534AB7"></i> Apps Script 코드 <button onclick="copyScript()" class="btn-outline" style="margin-left:auto;font-size:11px;height:26px"><i class="ti ti-copy"></i> 복사</button></div>
+          <pre id="scriptCode" style="background:#F8FAFC;border:0.5px solid #E2E8F0;border-radius:8px;padding:14px;font-family:'DM Mono',monospace;font-size:11px;line-height:1.7;overflow-x:auto;color:#334155;white-space:pre-wrap"></pre>
+        </div>
+
+        <div class="config-card">
+          <div class="config-title"><i class="ti ti-table" style="color:#534AB7"></i> 구글 시트 헤더 양식</div>
+          <p style="font-size:12px;color:#64748B;margin-bottom:10px">시트 1행에 정확히 아래 순서대로 입력하세요.</p>
+          <table class="tbl">
+            <thead><tr><th>열</th><th>헤더명</th><th>예시</th><th>설명</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">A</td><td class="mono">id</td><td>1</td><td>고유번호 (숫자)</td></tr>
+              <tr><td class="mono">B</td><td class="mono">brand</td><td>더벤티</td><td>브랜드명</td></tr>
+              <tr><td class="mono">C</td><td class="mono">category</td><td>커피</td><td>업종 카테고리</td></tr>
+              <tr><td class="mono">D</td><td class="mono">stores</td><td>1253</td><td>가맹점 수 (숫자)</td></tr>
+              <tr><td class="mono">E</td><td class="mono">amount</td><td>50000000</td><td>딜 금액 (숫자, 원)</td></tr>
+              <tr><td class="mono">F</td><td class="mono">funnel</td><td>3. 관심고객</td><td>1~5. 단계명</td></tr>
+              <tr><td class="mono">G</td><td class="mono">rep</td><td>박지훈</td><td>담당 영업자명</td></tr>
+              <tr><td class="mono">H</td><td class="mono">manager</td><td>한울정보통신</td><td>매니저/파트너사</td></tr>
+              <tr><td class="mono">I</td><td class="mono">source</td><td>웹사이트 도입 문의</td><td>유입 경로</td></tr>
+              <tr><td class="mono">J</td><td class="mono">date</td><td>2026-05-18</td><td>등록일 (YYYY-MM-DD)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ══ OVERVIEW TAB ══ -->
+      <div class="page on" id="tab-overview">
+        <div class="kpi-row" id="kpiRow">
+          <div class="kpi-card"><div class="kpi-label"><i class="ti ti-file-check"></i> 프랜차이즈 계약수</div><div class="kpi-main"><span class="kpi-cur" style="color:#534AB7" id="kv-won">—</span><span class="kpi-sep">/</span><span class="kpi-tot" id="kv-tot-c">—</span></div><div class="kpi-bar-bg"><div class="kpi-bar-fill" style="background:#534AB7;width:0%" id="kbar-c"></div></div><div class="kpi-meta"><span>목표 대비</span><span class="kpi-pct" style="color:#534AB7" id="kpct-c">—</span></div></div>
+          <div class="kpi-card"><div class="kpi-label"><i class="ti ti-building-store"></i> 가맹점수 (계약완료)</div><div class="kpi-main"><span class="kpi-cur" style="color:#1D9E75" id="kv-stores">—</span><span class="kpi-sep">/</span><span class="kpi-tot" id="kv-tot-s">—</span></div><div class="kpi-bar-bg"><div class="kpi-bar-fill" style="background:#1D9E75;width:0%" id="kbar-s"></div></div><div class="kpi-meta"><span>목표 대비</span><span class="kpi-pct" style="color:#1D9E75" id="kpct-s">—</span></div></div>
+          <div class="kpi-card"><div class="kpi-label"><i class="ti ti-target"></i> 진행중 파이프라인</div><div class="kpi-main"><span class="kpi-cur" style="color:#EF9F27" id="kv-pipe">—</span><span class="kpi-sep" style="font-size:14px;color:#94A3B8">건</span></div><div class="kpi-bar-bg"><div class="kpi-bar-fill" style="background:#EF9F27;width:0%" id="kbar-p"></div></div><div class="kpi-meta"><span>잠재 가맹점 <span class="mono" id="kv-pipe-stores">—</span>점</span><span class="kpi-pct" id="kpct-wr">—</span></div></div>
+        </div>
+
+        <div class="g2">
+          <div class="w">
+            <div class="wh"><span class="wt">영업자별 계약수</span><span class="ws">계약완료 기준</span></div>
+            <div style="padding:12px;position:relative;height:170px"><canvas id="repContractChart" role="img" aria-label="영업자별 계약수 바 차트">영업자별 계약수</canvas></div>
+          </div>
+          <div class="w">
+            <div class="wh"><span class="wt">영업자별 가맹점수</span><span class="ws">계약완료 기준</span></div>
+            <div style="padding:12px;position:relative;height:170px"><canvas id="repStoreChart" role="img" aria-label="영업자별 가맹점수 바 차트">영업자별 가맹점수</canvas></div>
+          </div>
+        </div>
+
+        <div class="w">
+          <div class="wh">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="wt">전체 리드 목록</span>
+              <span id="dealCountLabel" style="font-size:11px;color:#64748B"></span>
+            </div>
+            <div style="display:flex;gap:6px">
+              <select class="fsel" id="statusFilter" onchange="renderOverviewTable()">
+                <option value="">전체 상태</option>
+                <option value="1. 리드확보">리드확보</option>
+                <option value="2. 미팅">미팅</option>
+                <option value="3. 관심고객">관심고객</option>
+                <option value="4. 계약완료">계약완료</option>
+                <option value="5. 계약실패">계약실패</option>
+              </select>
+              <select class="fsel" id="repFilter" onchange="renderOverviewTable()">
+                <option value="">전체 담당자</option>
+              </select>
+            </div>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="tbl">
+              <thead><tr>
+                <th class="sortable" onclick="sortBy('franchise')">법인명 ↕</th>
+                <th class="sortable" onclick="sortBy('brand')">브랜드 ↕</th>
+                <th class="sortable" onclick="sortBy('stores')">가맹점수 ↕</th>
+                <th>상태</th>
+                <th class="sortable" onclick="sortBy('rep')">담당자 ↕</th>
+                <th>유입경로</th>
+                <th style="text-align:center">편집</th>
+              </tr></thead>
+              <tbody id="overviewTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ REPS TAB ══ -->
+      <div class="page" id="tab-reps">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <div style="font-size:12px;color:#64748B" id="repCountLabel"></div>
+          <button class="btn-p" onclick="openRepModal('new')"><i class="ti ti-user-plus"></i> 영업자 추가</button>
+        </div>
+        <div class="rep-grid" id="repGrid"></div>
+        <div class="detail-panel" id="detailPanel">
+          <div class="dp-header">
+            <div class="dp-av" id="dpAv"></div>
+            <div><div class="dp-name" id="dpName"></div><div class="dp-summary" id="dpSummary"></div></div>
+            <button onclick="closeDetail()" style="margin-left:auto;background:none;border:0.5px solid #CBD5E1;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;color:#64748B;font-family:'Noto Sans KR',sans-serif">닫기</button>
+          </div>
+          <div class="dp-kpis" id="dpKpis"></div>
+          <div style="overflow-x:auto">
+            <table class="tbl">
+              <thead><tr><th>법인명</th><th>브랜드</th><th>카테고리</th><th>가맹점수</th><th>상태</th><th>유입경로</th><th>날짜</th></tr></thead>
+              <tbody id="dpTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ DEALS TAB ══ -->
+      <div class="page" id="tab-deals">
+        <div class="w">
+          <div class="wh">
+            <span class="wt">리드 관리</span>
+            <button class="btn-p" onclick="openModal('new')"><i class="ti ti-plus"></i> 리드 추가</button>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="tbl">
+              <thead><tr><th>법인명</th><th>브랜드</th><th>가맹점수</th><th>상태</th><th>담당자</th><th>유입경로</th><th style="text-align:center">액션</th></tr></thead>
+              <tbody id="editTbody"></tbody>
+            </table>
+          </div>
+          <button class="add-btn" onclick="openModal('new')"><i class="ti ti-plus"></i> 새 리드 추가</button>
+        </div>
+        <div style="background:#FAEEDA;border:0.5px solid #FAC775;border-radius:8px;padding:12px 14px;font-size:12px;color:#854F0B;display:flex;align-items:flex-start;gap:8px">
+          <i class="ti ti-info-circle" style="flex-shrink:0;margin-top:1px"></i>
+          <span>여기서 추가/편집한 데이터는 <strong>Google Sheets에 자동 저장</strong>됩니다. 연동 설정이 완료된 경우에만 동작합니다.</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- 영업자 모달 -->
+<div class="modal-bg" id="repModalBg" onclick="closeRepMBg(event)">
+  <div class="modal" style="width:340px">
+    <h3 id="repModalTitle">영업자 추가</h3>
+    <div class="mrow"><label>이름 *</label><input id="rName" type="text" placeholder="예: 홍길동"></div>
+    <div class="mrow"><label>직책</label><input id="rRole" type="text" placeholder="예: 영업 팀장"></div>
+    <div class="mrow"><label>연락처</label><input id="rPhone" type="text" placeholder="010-0000-0000"></div>
+    <div class="mrow"><label>이메일</label><input id="rEmail" type="text" placeholder="example@company.com"></div>
+    <div class="mrow"><label>메모</label><input id="rNote" type="text" placeholder="간단한 메모"></div>
+    <div class="mbtns">
+      <button class="mbtn del" id="repDelBtn" onclick="deleteRep()" style="display:none">삭제</button>
+      <button class="mbtn cancel" onclick="closeRepModal()">취소</button>
+      <button class="mbtn save" onclick="saveRep()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modalBg" onclick="closeMBg(event)">
+  <div class="modal">
+    <h3 id="modalTitle">딜 추가</h3>
+    <div class="mrow"><label>프랜차이즈 (법인명) *</label><input id="mFranchise" type="text" placeholder="예: (주)에스앤씨세인"></div>
+    <div class="mrow"><label>브랜드명</label><input id="mBrand" type="text" placeholder="예: 더벤티"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="mrow"><label>카테고리</label>
+        <select id="mCat"><option>커피</option><option>음식</option><option>분식</option><option>디저트</option><option>주점</option><option>카페</option><option>기타</option></select>
+      </div>
+      <div class="mrow"><label>가맹점수</label><input id="mStores" type="number" placeholder="250"></div>
+    </div>
+    <div class="mrow"><label>날짜</label><input id="mDate" type="date"></div>
+    <div class="mrow"><label>상태</label>
+      <select id="mFunnel">
+        <option value="1. 리드확보">1. 리드확보</option>
+        <option value="2. 미팅">2. 미팅</option>
+        <option value="3. 관심고객">3. 관심고객</option>
+        <option value="4. 계약완료">4. 계약완료</option>
+        <option value="5. 계약실패">5. 계약실패</option>
+      </select>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="mrow"><label>담당자</label><input id="mRep" type="text" placeholder="이강석" list="repList"><datalist id="repList"><option>이강석</option><option>김성학</option><option>송혜원</option><option>유승훈</option><option>정동윤</option><option>신태규</option><option>박종덕</option></datalist></div>
+
+    </div>
+    <div class="mrow"><label>유입경로</label>
+      <select id="mSource">
+        <option>인바운드 (홈페이지)</option>
+        <option>인바운드 (PM2.0 홈페이지)</option>
+        <option>인바운드 (휴먼네트워크)</option>
+        <option>인바운드 (콜인입)</option>
+        <option>아웃바운드 (DM, PM)</option>
+      </select>
+    </div>
+    <div class="mbtns">
+      <button class="mbtn del" id="delBtn" onclick="deleteDeal()" style="display:none">삭제</button>
+      <button class="mbtn cancel" onclick="closeModal()">취소</button>
+      <button class="mbtn save" onclick="saveDeal()">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// CONFIG (localStorage에 저장됨)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+let CFG = {
+  url: '',
+  targetContract: 90,
+  targetStores: 2000
+};
+
+function loadCfg() {
+  const saved = localStorage.getItem('salesmap_cfg');
+  if (saved) CFG = { ...CFG, ...JSON.parse(saved) };
+  document.getElementById('cfgUrl').value = CFG.url;
+  document.getElementById('cfgTargetContract').value = CFG.targetContract;
+  document.getElementById('cfgTargetStores').value = CFG.targetStores;
+}
+function saveConfig() {
+  CFG.url = document.getElementById('cfgUrl').value.trim();
+  CFG.targetContract = parseInt(document.getElementById('cfgTargetContract').value) || 90;
+  CFG.targetStores = parseInt(document.getElementById('cfgTargetStores').value) || 2000;
+  localStorage.setItem('salesmap_cfg', JSON.stringify(CFG));
+  testConnection();
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// GOOGLE SHEETS API
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+let deals = [];
+let nextId = 100;
+let isConnected = false;
+
+async function loadFromSheet() {
+  if (!CFG.url) {
+    // 연동 전: 샘플 데이터 사용
+    deals = getSampleData();
+    isConnected = false;
+    updateLiveBadge(false);
+    refresh();
+    return;
+  }
+  setLoading(true);
+  try {
+    const res = await fetch(CFG.url + '?action=get', { method: 'GET' });
+    const json = await res.json();
+    if (json.success) {
+      deals = json.data.map(r => ({
+        id: parseInt(r.id) || nextId++,
+        brand: r.brand || '',
+        category: r.category || '기타',
+        stores: parseInt(r.stores) || 0,
+        amount: parseInt(r.amount) || 0,
+        funnel: r.funnel || '1. 리드확보',
+        rep: r.rep || '',
+        manager: r.manager || '',
+        source: r.source || '',
+        date: r.date || ''
+      }));
+      isConnected = true;
+      updateLiveBadge(true);
+      setConnStatus('ok', `연결 성공 — ${deals.length}건 로드됨`);
+    } else {
+      throw new Error(json.error || '데이터 오류');
+    }
+  } catch (e) {
+    setConnStatus('err', '연결 실패: ' + e.message);
+    deals = getSampleData();
+    isConnected = false;
+    updateLiveBadge(false);
+  }
+  setLoading(false);
+  refresh();
+}
+
+async function saveToSheet(deal, mode) {
+  if (!CFG.url) return true; // 로컬 모드
+  try {
+    const body = JSON.stringify({ action: mode === 'delete' ? 'delete' : 'upsert', data: deal });
+    const res = await fetch(CFG.url, { method: 'POST', body, headers: { 'Content-Type': 'text/plain' } });
+    const json = await res.json();
+    return json.success;
+  } catch { return false; }
+}
+
+async function testConnection() {
+  if (!CFG.url) { setConnStatus('err', 'URL을 입력해주세요'); return; }
+  setConnStatus('loading', '연결 테스트 중...');
+  await loadFromSheet();
+}
+
+function setConnStatus(type, msg) {
+  const el = document.getElementById('connStatus');
+  const dot = el.querySelector('.status-dot');
+  dot.className = 'status-dot ' + ({ ok: 'dot-ok', err: 'dot-err', loading: 'dot-loading', idle: 'dot-idle' }[type] || 'dot-idle');
+  document.getElementById('connMsg').textContent = msg;
+}
+function updateLiveBadge(connected) {
+  const b = document.getElementById('liveBadge');
+  b.style.background = connected ? '#EAF3DE' : '#F1F5F9';
+  b.style.color = connected ? '#3B6D11' : '#64748B';
+  b.innerHTML = `<span class="live-dot" style="background:${connected?'#1D9E75':'#94A3B8'}"></span> ${connected ? 'LIVE 연동중' : '샘플 데이터'}`;
+}
+function setLoading(v) {
+  document.getElementById('loadingOverlay').classList.toggle('show', v);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// SAMPLE DATA (연동 전)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function getSampleData() {
+  return [
+    {id:1,franchise:"(주)샘플법인 A",brand:"샘플브랜드 A",category:"커피",stores:120,funnel:"3. 관심고객",manager:"파트너사1",date:"2026-05-10",rep:"이강석",amount:50000000,source:"웹사이트 도입 문의"},
+    {id:2,brand:"샘플브랜드 B",category:"음식",stores:85,funnel:"4. 계약완료",manager:"파트너사2",date:"2026-05-12",rep:"김성학",amount:42000000,source:"소개"},
+    {id:3,brand:"샘플브랜드 C",category:"분식",stores:200,funnel:"4. 계약완료",manager:"파트너사3",date:"2026-05-13",rep:"송혜원",amount:38000000,source:"웹사이트 도입 문의"},
+    {id:4,brand:"샘플브랜드 D",category:"카페",stores:60,funnel:"1. 리드확보",manager:"파트너사1",date:"2026-05-14",rep:"유승훈",amount:30000000,source:"이메일 마케팅"},
+    {id:5,brand:"샘플브랜드 E",category:"디저트",stores:45,funnel:"2. 미팅",manager:"파트너사4",date:"2026-05-15",rep:"정동윤",amount:27000000,source:"SEO"},
+    {id:6,brand:"샘플브랜드 F",category:"음식",stores:180,funnel:"4. 계약완료",manager:"파트너사2",date:"2026-05-16",rep:"신태규",amount:55000000,source:"2025년 웨비나"},
+    {id:7,brand:"샘플브랜드 G",category:"주점",stores:90,funnel:"3. 관심고객",manager:"파트너사5",date:"2026-05-17",rep:"박종덕",amount:33000000,source:"뉴스레터"},
+    {id:8,brand:"샘플브랜드 H",category:"커피",stores:320,funnel:"5. 계약실패",manager:"파트너사3",date:"2026-05-17",rep:"이강석",amount:61000000,source:"소개"},
+    {id:9,brand:"샘플브랜드 I",category:"음식",stores:140,funnel:"1. 리드확보",manager:"파트너사1",date:"2026-05-18",rep:"김성학",amount:44000000,source:"웹사이트 도입 문의"},
+    {id:10,brand:"샘플브랜드 J",category:"카페",stores:75,funnel:"2. 미팅",manager:"파트너사4",date:"2026-05-18",rep:"송혜원",amount:29000000,source:"SEO"},
+  ];
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// RENDER
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 영업자 관리
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const COLOR_POOL = [
+  ['#EEEDFE','#534AB7'],['#E6F1FB','#185FA5'],['#EAF3DE','#3B6D11'],
+  ['#FAEEDA','#854F0B'],['#FBEAF0','#993556'],['#E1F5EE','#0F6E56'],
+  ['#FEF3C7','#92400E'],['#F0F9FF','#0369A1'],['#FDF4FF','#7E22CE'],
+  ['#ECFDF5','#065F46'],['#FFF7ED','#9A3412'],['#EFF6FF','#1D4ED8'],
+];
+
+let reps = [
+  {name:'이강석', role:'영업 담당자', phone:'', email:'', note:''},
+  {name:'김성학', role:'영업 담당자', phone:'', email:'', note:''},
+  {name:'송혜원', role:'영업 담당자', phone:'', email:'', note:''},
+  {name:'유승훈', role:'영업 담당자', phone:'', email:'', note:''},
+  {name:'정동윤', role:'영업 담당자', phone:'', email:'', note:''},
+  {name:'신태규', role:'영업 담당자', phone:'', email:'', note:''},
+  {name:'박종덕', role:'영업 담당자', phone:'', email:'', note:''},
+];
+
+// localStorage에서 영업자 목록 복원
+function loadReps() {
+  const saved = localStorage.getItem('salesmap_reps');
+  if (saved) reps = JSON.parse(saved);
+}
+function saveReps() {
+  localStorage.setItem('salesmap_reps', JSON.stringify(reps));
+  syncRepDatalist();
+}
+function syncRepDatalist() {
+  const dl = document.getElementById('repList');
+  if (dl) dl.innerHTML = reps.map(r=>`<option>${r.name}</option>`).join('');
+}
+
+const RC = {};
+function rcOf(name) {
+  const idx = reps.findIndex(r=>r.name===name);
+  if (idx >= 0) return COLOR_POOL[idx % COLOR_POOL.length];
+  return ['#F1EFE8','#5F5E5A'];
+}
+
+let editingRep = null;
+function openRepModal(mode, name) {
+  editingRep = mode==='edit' ? name : null;
+  document.getElementById('repModalTitle').textContent = mode==='edit' ? '영업자 편집' : '영업자 추가';
+  document.getElementById('repDelBtn').style.display = mode==='edit' ? 'block' : 'none';
+  if (mode==='edit' && name) {
+    const r = reps.find(x=>x.name===name);
+    if (!r) return;
+    document.getElementById('rName').value = r.name;
+    document.getElementById('rRole').value = r.role||'';
+    document.getElementById('rPhone').value = r.phone||'';
+    document.getElementById('rEmail').value = r.email||'';
+    document.getElementById('rNote').value = r.note||'';
+  } else {
+    ['rName','rRole','rPhone','rEmail','rNote'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('rRole').value = '영업 담당자';
+  }
+  document.getElementById('repModalBg').classList.add('open');
+}
+function closeRepModal() { document.getElementById('repModalBg').classList.remove('open'); editingRep=null; }
+function closeRepMBg(e) { if(e.target===document.getElementById('repModalBg')) closeRepModal(); }
+
+function saveRep() {
+  const name = document.getElementById('rName').value.trim();
+  if (!name) { document.getElementById('rName').style.borderColor='#E24B4A'; return; }
+  document.getElementById('rName').style.borderColor='';
+  const obj = {
+    name,
+    role: document.getElementById('rRole').value.trim() || '영업 담당자',
+    phone: document.getElementById('rPhone').value.trim(),
+    email: document.getElementById('rEmail').value.trim(),
+    note: document.getElementById('rNote').value.trim(),
+  };
+  if (editingRep) {
+    const idx = reps.findIndex(r=>r.name===editingRep);
+    if (idx>=0) reps[idx] = obj;
+    // 딜 담당자 이름도 업데이트
+    if (editingRep !== name) deals.forEach(d=>{ if(d.rep===editingRep) d.rep=name; });
+  } else {
+    if (reps.find(r=>r.name===name)) {
+      document.getElementById('rName').style.borderColor='#E24B4A';
+      document.getElementById('rName').placeholder='이미 존재하는 이름입니다';
+      return;
+    }
+    reps.push(obj);
+  }
+  saveReps();
+  closeRepModal();
+  renderRepGrid();
+  refresh();
+}
+function deleteRep() {
+  if (!editingRep) return;
+  if (!confirm(`'${editingRep}' 영업자를 삭제하시겠습니까?\n해당 담당자의 리드는 '미배정'으로 변경됩니다.`)) return;
+  deals.forEach(d=>{ if(d.rep===editingRep) d.rep='미배정'; });
+  reps = reps.filter(r=>r.name!==editingRep);
+  saveReps();
+  closeRepModal();
+  renderRepGrid();
+  refresh();
+}
+
+const RC_COMPAT = {};
+
+const FBADGE={'1. 리드확보':'blead','2. 미팅':'bmeet','3. 관심고객':'bint','4. 계약완료':'bwon','5. 계약실패':'blost'};
+const FLABEL={'1. 리드확보':'리드확보','2. 미팅':'미팅','3. 관심고객':'관심고객','4. 계약완료':'계약완료','5. 계약실패':'계약실패'};
+const RANKS=['🥇','🥈','🥉','4위','5위','6위','7위'];
+const fmt=n=>new Intl.NumberFormat('ko-KR').format(n);
+const fmtM=n=>(n/1e6).toFixed(1)+'M';
+
+function renderKPI() {
+  const tc = CFG.targetContract, ts = CFG.targetStores;
+  const won = deals.filter(d=>d.funnel==='4. 계약완료');
+  const wonStores = won.reduce((a,b)=>a+b.stores,0);
+  const active = deals.filter(d=>d.funnel!=='4. 계약완료'&&d.funnel!=='5. 계약실패');
+  const lost = deals.filter(d=>d.funnel==='5. 계약실패').length;
+  const wr = (won.length+lost)>0?Math.round(won.length/(won.length+lost)*100):0;
+  const cp = Math.min(100,Math.round(won.length/tc*100));
+  const sp = Math.min(100,Math.round(wonStores/ts*100));
+  const pp = Math.min(100,Math.round(active.length/Math.max(deals.length,1)*100));
+
+  document.getElementById('kv-won').textContent = won.length;
+  document.getElementById('kv-tot-c').textContent = tc;
+  document.getElementById('kbar-c').style.width = cp+'%';
+  document.getElementById('kpct-c').textContent = cp+'% 달성';
+
+  document.getElementById('kv-stores').textContent = fmt(wonStores);
+  document.getElementById('kv-tot-s').textContent = fmt(ts);
+  document.getElementById('kbar-s').style.width = sp+'%';
+  document.getElementById('kpct-s').textContent = sp+'% 달성';
+
+  document.getElementById('kv-pipe').textContent = active.length;
+  document.getElementById('kbar-p').style.width = pp+'%';
+  document.getElementById('kv-pipe-stores').textContent = fmt(active.reduce((a,b)=>a+b.stores,0));
+  const wrEl = document.getElementById('kpct-wr');
+  wrEl.textContent = '승률 '+wr+'%';
+  wrEl.style.color = wr>=50?'#3B6D11':'#A32D2D';
+}
+
+function getRepStats() {
+  const reps=[...new Set(deals.map(d=>d.rep))].filter(Boolean);
+  return reps.map(rep=>{
+    const ds=deals.filter(d=>d.rep===rep);
+    const won=ds.filter(d=>d.funnel==='4. 계약완료');
+    const lost=ds.filter(d=>d.funnel==='5. 계약실패');
+    const wonStores=won.reduce((a,b)=>a+b.stores,0);
+    const wr=(won.length+lost.length)>0?Math.round(won.length/(won.length+lost.length)*100):0;
+    return{rep,total:ds.length,won:won.length,wonStores,wr,deals:ds};
+  }).sort((a,b)=>b.won-a.won||b.wonStores-a.wonStores);
+}
+
+let rcInst=null, rsInst=null;
+function renderRepCharts() {
+  const stats=getRepStats();
+  const isDark=matchMedia('(prefers-color-scheme: dark)').matches;
+  const gc=isDark?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.05)';
+  const tc=isDark?'#a8a8a8':'#64748b';
+  const labels=stats.map(s=>s.rep);
+  const colors=stats.map(s=>rcOf(s.rep)[1]);
+
+  const opts=(yLabel)=>({responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.parsed.y}${yLabel}`}}},scales:{x:{grid:{display:false},border:{color:gc},ticks:{color:tc,font:{size:11}}},y:{grid:{color:gc},border:{display:false},ticks:{color:tc,stepSize:1}}}});
+
+  if(rcInst){rcInst.data.labels=labels;rcInst.data.datasets[0].data=stats.map(s=>s.won);rcInst.data.datasets[0].backgroundColor=colors;rcInst.update();}
+  else rcInst=new Chart(document.getElementById('repContractChart'),{type:'bar',data:{labels,datasets:[{data:stats.map(s=>s.won),backgroundColor:colors,borderRadius:4,barThickness:28}]},options:opts('건')});
+
+  if(rsInst){rsInst.data.labels=labels;rsInst.data.datasets[0].data=stats.map(s=>s.wonStores);rsInst.data.datasets[0].backgroundColor=colors;rsInst.update();}
+  else rsInst=new Chart(document.getElementById('repStoreChart'),{type:'bar',data:{labels,datasets:[{data:stats.map(s=>s.wonStores),backgroundColor:colors,borderRadius:4,barThickness:28}]},options:{...opts('점'),scales:{x:{grid:{display:false},border:{color:gc},ticks:{color:tc,font:{size:11}}},y:{grid:{color:gc},border:{display:false},ticks:{color:tc,callback:v=>v>=1000?Math.round(v/1000)+'k':v}}}}});
+}
+
+let sortKey='amount',sortDir=-1;
+function sortBy(k){sortKey===k?sortDir*=-1:(sortKey=k,sortDir=-1);renderOverviewTable();}
+function getFiltered(){
+  const q=document.getElementById('searchInput').value.toLowerCase();
+  const sf=document.getElementById('statusFilter').value;
+  const rf=document.getElementById('repFilter').value;
+  return deals.filter(d=>{
+    if(sf&&d.funnel!==sf) return false;
+    if(rf&&d.rep!==rf) return false;
+    if(q&&!d.brand.toLowerCase().includes(q)&&!d.rep.toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a,b)=>sortDir*(typeof a[sortKey]==='string'?a[sortKey].localeCompare(b[sortKey]):a[sortKey]-b[sortKey]));
+}
+function renderOverviewTable(){
+  const f=getFiltered();
+  document.getElementById('dealCountLabel').textContent=`총 ${f.length}건`;
+  document.getElementById('overviewTbody').innerHTML=f.length?f.map(d=>`
+    <tr>
+      <td style="color:#64748B;font-size:11px">${d.franchise||'—'}</td>
+      <td style="font-weight:600">${d.brand}</td>
+      <td class="mono">${fmt(d.stores)}점</td>
+      <td><span class="fbadge b${FBADGE[d.funnel]||'lead'}">${FLABEL[d.funnel]||d.funnel}</span></td>
+      <td>${d.rep}</td>
+      <td style="color:#64748B">${d.source}</td>
+      <td style="text-align:center"><button onclick="openModal('edit',${d.id})" style="background:none;border:0.5px solid #E2E8F0;border-radius:5px;cursor:pointer;padding:3px 8px;font-size:11px;color:#64748B;font-family:'Noto Sans KR',sans-serif">편집</button></td>
+    </tr>`).join('')
+    :`<tr><td colspan="8"><div class="empty"><i class="ti ti-database-off"></i><p>데이터가 없습니다</p></div></td></tr>`;
+  const rSel=document.getElementById('repFilter');
+  const cur=rSel.value;
+  const reps=[...new Set(deals.map(d=>d.rep))].filter(Boolean);
+  rSel.innerHTML='<option value="">전체 담당자</option>'+reps.map(r=>`<option${r===cur?' selected':''}>${r}</option>`).join('');
+}
+
+let selRep=null;
+function renderRepGrid(){
+  const stats=getRepStats();
+  // 등록된 영업자 중 딜 없는 영업자도 포함
+  const allRepNames = reps.map(r=>r.name);
+  const statMap = Object.fromEntries(stats.map(s=>[s.rep,s]));
+  const allStats = allRepNames.map(name => statMap[name] || {rep:name,total:0,won:0,wonStores:0,wr:0,deals:[]});
+
+  const maxC=Math.max(...allStats.map(s=>s.won),1);
+  const maxS=Math.max(...allStats.map(s=>s.wonStores),1);
+
+  const countEl = document.getElementById('repCountLabel');
+  if(countEl) countEl.textContent = `총 ${allStats.length}명 등록`;
+
+  document.getElementById('repGrid').innerHTML=allStats.length?allStats.map((s,i)=>{
+    const [bg,fg]=rcOf(s.rep);
+    const rep = reps.find(r=>r.name===s.rep)||{role:'영업 담당자'};
+    return`<div class="rep-card${selRep===s.rep?' sel':''}" onclick="selectRep('${s.rep}',this)">
+      <div class="rep-top">
+        <div class="rep-av" style="background:${bg};color:${fg}">${s.rep[0]}</div>
+        <div style="flex:1;min-width:0">
+          <div class="rep-name">${s.rep}</div>
+          <div class="rep-role">${rep.role||'영업 담당자'}</div>
+        </div>
+        <span class="rank-badge" style="background:${bg};color:${fg}">${RANKS[i]||i+1+'위'}</span>
+        <button onclick="event.stopPropagation();openRepModal('edit','${s.rep}')" style="margin-left:6px;background:none;border:0.5px solid #E2E8F0;border-radius:5px;cursor:pointer;padding:2px 7px;font-size:11px;color:#64748B;font-family:'Noto Sans KR',sans-serif;flex-shrink:0" title="편집"><i class="ti ti-pencil" style="font-size:12px"></i></button>
+      </div>
+      <div class="rep-stats">
+        <div class="rs">
+          <div class="rs-v" style="color:${fg}">${s.won}<span style="font-size:11px;font-weight:400;color:#94A3B8">/${CFG.targetContract}</span></div>
+          <div class="rs-l">계약수</div>
+          <div class="rs-sub">${Math.round(s.won/CFG.targetContract*100)}% 달성</div>
+        </div>
+        <div class="rs">
+          <div class="rs-v" style="color:${fg}">${fmt(s.wonStores)}</div>
+          <div class="rs-l">가맹점수</div>
+          <div class="rs-sub">${Math.round(s.wonStores/CFG.targetStores*100)}% 달성</div>
+        </div>
+      </div>
+      <div class="prog-row">
+        <div class="prog-label"><span>계약 달성률</span><span>${Math.round(s.won/maxC*100)}%</span></div>
+        <div class="prog-bg"><div class="prog-fill" style="width:${Math.round(s.won/maxC*100)}%;background:${fg}"></div></div>
+      </div>
+      <div class="prog-row" style="margin-top:6px">
+        <div class="prog-label"><span>가맹점 달성률</span><span>${Math.round(s.wonStores/maxS*100)}%</span></div>
+        <div class="prog-bg"><div class="prog-fill" style="width:${Math.round(s.wonStores/maxS*100)}%;background:${fg};opacity:.6"></div></div>
+      </div>
+      <div style="margin-top:8px;font-size:10px;color:#94A3B8">딜 ${s.total}건 · 승률 <strong style="color:${s.wr>=50?'#3B6D11':'#A32D2D'}">${s.wr}%</strong>${rep.phone?' · '+rep.phone:''} · 클릭하여 상세보기</div>
+    </div>`;
+  }).join('')+`<div style="display:flex;align-items:center;justify-content:center;border:0.5px dashed #CBD5E1;border-radius:10px;cursor:pointer;min-height:140px;color:#94A3B8;font-size:13px;gap:6px;transition:all .15s" onclick="openRepModal('new')" onmouseover="this.style.borderColor='#534AB7';this.style.color='#534AB7'" onmouseout="this.style.borderColor='#CBD5E1';this.style.color='#94A3B8'"><i class="ti ti-user-plus" style="font-size:20px"></i><span>영업자 추가</span></div>`
+  :`<div style="grid-column:1/-1"><div class="empty"><i class="ti ti-users-group"></i><p>영업자를 추가해보세요</p></div></div>`;
+}
+function selectRep(rep,el){
+  selRep=rep;
+  document.querySelectorAll('.rep-card').forEach(c=>c.classList.remove('sel'));
+  el.classList.add('sel');
+  const s=getRepStats().find(x=>x.rep===rep);
+  const [bg,fg]=rcOf(rep);
+  const panel=document.getElementById('detailPanel');
+  panel.classList.add('open');
+  panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+  document.getElementById('dpAv').style.cssText=`background:${bg};color:${fg}`;
+  document.getElementById('dpAv').textContent=rep[0];
+  document.getElementById('dpName').textContent=rep;
+  document.getElementById('dpSummary').textContent=`총 ${s.total}건 딜 · 계약완료 ${s.won}건 · 승률 ${s.wr}%`;
+  document.getElementById('dpKpis').innerHTML=`
+    <div class="dp-kpi"><div class="dp-kv" style="color:${fg}">${s.won}<span style="font-size:12px;color:#94A3B8">/${CFG.targetContract}</span></div><div class="dp-kl">계약수</div></div>
+    <div class="dp-kpi"><div class="dp-kv" style="color:#1D9E75">${fmt(s.wonStores)}<span style="font-size:12px;color:#94A3B8">/${fmt(CFG.targetStores)}</span></div><div class="dp-kl">계약 가맹점수</div></div>
+    <div class="dp-kpi"><div class="dp-kv">${s.total}</div><div class="dp-kl">전체 딜</div></div>
+    <div class="dp-kpi"><div class="dp-kv" style="color:${s.wr>=50?'#3B6D11':'#A32D2D'}">${s.wr}%</div><div class="dp-kl">승률</div></div>`;
+  document.getElementById('dpTbody').innerHTML=s.deals.map(d=>`
+    <tr>
+      <td style="color:#64748B;font-size:11px">${d.franchise||'—'}</td>
+      <td style="font-weight:600">${d.brand}</td>
+      <td style="color:#64748B">${d.category}</td>
+      <td class="mono">${fmt(d.stores)}점</td>
+      <td><span class="fbadge b${FBADGE[d.funnel]||'lead'}">${FLABEL[d.funnel]||d.funnel}</span></td>
+      <td style="color:#64748B">${d.source}</td>
+      <td style="color:#64748B">${d.date}</td>
+    </tr>`).join('');
+}
+function closeDetail(){selRep=null;document.getElementById('detailPanel').classList.remove('open');document.querySelectorAll('.rep-card').forEach(c=>c.classList.remove('sel'));}
+
+function renderEditTable(){
+  document.getElementById('editTbody').innerHTML=deals.map(d=>`
+    <tr>
+      <td style="color:#64748B;font-size:11px">${d.franchise||'—'}</td>
+      <td style="font-weight:600">${d.brand}</td>
+      <td class="mono">${fmt(d.stores)}점</td>
+      <td><span class="fbadge b${FBADGE[d.funnel]||'lead'}">${FLABEL[d.funnel]||d.funnel}</span></td>
+      <td>${d.rep}</td>
+      <td style="color:#64748B">${d.source}</td>
+      <td style="text-align:center;display:flex;gap:4px;justify-content:center">
+        <button onclick="openModal('edit',${d.id})" style="background:#EEEDFE;color:#534AB7;border:none;border-radius:5px;cursor:pointer;padding:3px 9px;font-size:11px;font-family:'Noto Sans KR',sans-serif">편집</button>
+        <button onclick="confirmDel(${d.id})" style="background:#FCEBEB;color:#A32D2D;border:none;border-radius:5px;cursor:pointer;padding:3px 9px;font-size:11px;font-family:'Noto Sans KR',sans-serif">삭제</button>
+      </td>
+    </tr>`).join('');
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// MODAL / CRUD
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+let editingId=null;
+function openModal(mode,id){
+  editingId=mode==='edit'?id:null;
+  document.getElementById('modalTitle').textContent=mode==='edit'?'리드 편집':'새 리드 추가';
+  document.getElementById('delBtn').style.display=mode==='edit'?'block':'none';
+  if(mode==='edit'&&id){
+    const d=deals.find(x=>x.id===id);
+    if(!d) return;
+    document.getElementById('mFranchise').value=d.franchise||'';
+    document.getElementById('mBrand').value=d.brand;
+    document.getElementById('mCat').value=d.category;
+    document.getElementById('mStores').value=d.stores;
+    document.getElementById('mDate').value=d.date;
+    document.getElementById('mFunnel').value=d.funnel;
+    document.getElementById('mRep').value=d.rep;
+    document.getElementById('mSource').value=d.source;
+  } else {
+    ['mFranchise','mBrand','mStores','mRep'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('mDate').value=new Date().toISOString().slice(0,10);
+    document.getElementById('mFunnel').value='1. 리드확보';
+  }
+  document.getElementById('modalBg').classList.add('open');
+}
+function closeModal(){document.getElementById('modalBg').classList.remove('open');editingId=null;}
+function closeMBg(e){if(e.target===document.getElementById('modalBg'))closeModal();}
+
+async function saveDeal(){
+  const franchise=document.getElementById('mFranchise').value.trim();
+  const brand=document.getElementById('mBrand').value.trim()||franchise;
+  if(!franchise){document.getElementById('mFranchise').style.borderColor='#E24B4A';return;}
+  document.getElementById('mFranchise').style.borderColor='';
+  const obj={
+    id: editingId || nextId++,
+    franchise: document.getElementById('mFranchise').value.trim(),
+    brand, category:document.getElementById('mCat').value,
+    stores:parseInt(document.getElementById('mStores').value)||0,
+    amount:0,
+    date:document.getElementById('mDate').value,
+    funnel:document.getElementById('mFunnel').value,
+    rep:document.getElementById('mRep').value,
+    manager:'',
+    source:document.getElementById('mSource').value,
+  };
+  if(editingId) Object.assign(deals.find(d=>d.id===editingId)||{}, obj);
+  else deals.push(obj);
+  closeModal();
+  setLoading(true);
+  await saveToSheet(obj, editingId?'edit':'new');
+  setLoading(false);
+  refresh();
+}
+async function deleteDeal(){
+  if(!editingId) return;
+  const d=deals.find(x=>x.id===editingId);
+  deals=deals.filter(x=>x.id!==editingId);
+  closeModal();
+  setLoading(true);
+  await saveToSheet(d,'delete');
+  setLoading(false);
+  refresh();
+}
+async function confirmDel(id){
+  if(!confirm('이 딜을 삭제하시겠습니까?')) return;
+  const d=deals.find(x=>x.id===id);
+  deals=deals.filter(x=>x.id!==id);
+  setLoading(true);
+  await saveToSheet(d,'delete');
+  setLoading(false);
+  refresh();
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// TABS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function setNav(el){document.querySelectorAll('.sidebar .nav').forEach(n=>n.classList.remove('on'));el.classList.add('on');}
+
+const TABS=['overview','reps','deals','setup'];
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('on',TABS[i]===t));
+  TABS.forEach(id=>document.getElementById('tab-'+id).classList.toggle('on',id===t));
+  if(t==='reps') renderRepGrid();
+  if(t==='deals') renderEditTable();
+}
+
+function refresh(){
+  renderKPI();
+  renderRepCharts();
+  renderOverviewTable();
+  const activeTab=TABS.find(t=>document.getElementById('tab-'+t).classList.contains('on'));
+  if(activeTab==='reps') renderRepGrid();
+  if(activeTab==='deals') renderEditTable();
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// APPS SCRIPT CODE (복사용)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const SCRIPT_CODE = `// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 세일즈맵 CRM — Google Apps Script
+// 이 코드를 Apps Script에 붙여넣고 배포하세요
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+const SHEET_NAME = 'deals';
+const HEADERS = ['id','franchise','brand','category','stores','funnel','rep','source','date'];
+
+function doGet(e) {
+  try {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+    const rows = sheet.getDataRange().getValues();
+    const headers = rows[0];
+    const data = rows.slice(1).filter(r => r[0] !== '').map(r => {
+      const obj = {};
+      headers.forEach((h, i) => obj[h] = r[i]);
+      return obj;
+    });
+    return ContentService.createTextOutput(JSON.stringify({ success: true, data }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch(err) {
+    return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
+  try {
+    const body = JSON.parse(e.postData.contents);
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+    const rows = sheet.getDataRange().getValues();
+
+    if (body.action === 'upsert') {
+      const d = body.data;
+      const rowIdx = rows.findIndex((r, i) => i > 0 && String(r[0]) === String(d.id));
+      const newRow = HEADERS.map(h => d[h] || '');
+      if (rowIdx > 0) {
+        sheet.getRange(rowIdx + 1, 1, 1, HEADERS.length).setValues([newRow]);
+      } else {
+        sheet.appendRow(newRow);
+      }
+    } else if (body.action === 'delete') {
+      const d = body.data;
+      const rowIdx = rows.findIndex((r, i) => i > 0 && String(r[0]) === String(d.id));
+      if (rowIdx > 0) sheet.deleteRow(rowIdx + 1);
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({ success: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch(err) {
+    return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+document.getElementById('scriptCode').textContent = SCRIPT_CODE;
+
+function copyScript(){
+  navigator.clipboard.writeText(SCRIPT_CODE).then(()=>{
+    const btn=event.currentTarget;
+    btn.innerHTML='<i class="ti ti-check"></i> 복사됨!';
+    btn.style.background='#EAF3DE';btn.style.color='#3B6D11';
+    setTimeout(()=>{btn.innerHTML='<i class="ti ti-copy"></i> 복사';btn.style.background='';btn.style.color='';},2000);
+  });
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// INIT
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+document.getElementById('searchInput').addEventListener('input', renderOverviewTable);
+loadCfg();
+loadReps();
+loadFromSheet();
+
+// 5분마다 자동 새로고침
+setInterval(loadFromSheet, 5 * 60 * 1000);
+</script>
+</body>
+</html>
